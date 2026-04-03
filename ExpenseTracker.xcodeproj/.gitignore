@@ -1,0 +1,40 @@
+# macOS cruft
+.DS_Store
+*.swp
+*.orig
+
+# Xcode user data
+xcuserdata/
+project.xcworkspace/xcuserdata/
+*.xcuserdatad
+*.xccheckout
+*.xcscmblueprint
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.pbxuser
+
+# Build products & derived data
+DerivedData/
+build/
+Products/
+*.ipa
+*.dSYM
+
+# Logs & archives
+*.log
+*.xcresult
+
+# Secrets / local config
+Config.xcconfig
+*.env
+*.env.local
+*.private.swift
+Secrets.plist
+GoogleService-Info.plist
+token.json
+
+# App data caches
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
