@@ -1,4 +1,4 @@
-# ExpenseTracker
+# CC-ExpenseTracker
 
 ExpenseTracker is a privacy-first iOS app that reads transaction emails from Gmail, extracts card spends, and shows them in a clean on-device dashboard.
 
