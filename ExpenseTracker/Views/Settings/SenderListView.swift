@@ -76,10 +76,16 @@ struct SenderListView: View {
     }
 
     private func addSender() {
+        let cleanedEmail = newEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+
         do {
-            try store.add(newEmail)
-            newEmail = ""
-            errorMessage = nil
+            try store.add(cleanedEmail)
+            withAnimation {
+                // Dismiss and reset so the list refreshes immediately.
+                showAddAlert = false
+                errorMessage = nil
+                newEmail = ""
+            }
         } catch {
             errorMessage = error.localizedDescription
             // Re-show alert with error

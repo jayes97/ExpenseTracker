@@ -46,6 +46,7 @@ final class CardViewModel: ObservableObject {
         cardName: String,
         last4Digits: String,
         senderEmail: String,
+        additionalSenderEmails: [String] = [],
         billingDate: Int
     ) async throws {
         // Validate
@@ -58,6 +59,14 @@ final class CardViewModel: ObservableObject {
         let trimmedEmail = senderEmail.trimmingCharacters(in: .whitespaces).lowercased()
         guard trimmedEmail.contains("@"), trimmedEmail.contains(".") else {
             throw CardError.invalidEmail
+        }
+        let trimmedAdditional = additionalSenderEmails
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty }
+        for email in trimmedAdditional {
+            guard email.contains("@"), email.contains(".") else {
+                throw CardError.invalidEmail
+            }
         }
         guard (1...31).contains(billingDate) else {
             throw CardError.invalidBillingDate
@@ -72,6 +81,7 @@ final class CardViewModel: ObservableObject {
             cardName: cardName.trimmingCharacters(in: .whitespaces),
             last4Digits: last4Digits,
             senderEmail: trimmedEmail,
+            additionalSenderEmails: trimmedAdditional,
             billingDate: billingDate
         )
 
@@ -81,14 +91,15 @@ final class CardViewModel: ObservableObject {
 
         try await cardRepo.save(card)
 
-        // Auto-add sender to SenderAddressStore if not already present
-        if !SenderAddressStore.shared.senders.contains(trimmedEmail) {
-            try? SenderAddressStore.shared.add(trimmedEmail)
+        // Auto-add all senders to SenderAddressStore if not already present
+        for email in card.allSenderEmails {
+            if !SenderAddressStore.shared.senders.contains(email) {
+                try? SenderAddressStore.shared.add(email)
+            }
         }
 
-        // Backfill existing unlinked transactions using (senderEmail, last4) to avoid
-        // cross-bank false matches (two banks can both issue cards ending in the same 4 digits).
-        try await txRepo.backfillCardID(last4: last4Digits, senderEmail: trimmedEmail, cardID: card.id)
+        // Backfill existing unlinked transactions for all sender addresses.
+        try await txRepo.backfillCardID(last4: last4Digits, senderEmails: card.allSenderEmails, cardID: card.id)
 
         // Trigger initial sync for this card
         isSyncing = true
@@ -98,6 +109,31 @@ final class CardViewModel: ObservableObject {
             print("[CardVM] Initial sync failed: \(error.localizedDescription)")
         }
         isSyncing = false
+
+        await loadCards()
+    }
+
+    /// Updates the additional sender emails for an existing card and re-backfills transactions.
+    func updateAdditionalSenders(for card: CreditCard, emails: [String]) async throws {
+        let trimmed = emails
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty && $0 != card.senderEmail }
+        for email in trimmed {
+            guard email.contains("@"), email.contains(".") else { throw CardError.invalidEmail }
+        }
+
+        try await cardRepo.updateAdditionalSenders(cardID: card.id, emails: trimmed)
+
+        // Auto-add new senders to SenderAddressStore
+        for email in trimmed {
+            if !SenderAddressStore.shared.senders.contains(email) {
+                try? SenderAddressStore.shared.add(email)
+            }
+        }
+
+        // Backfill any transactions from the new senders
+        let allEmails = [card.senderEmail] + trimmed
+        try await txRepo.backfillCardID(last4: card.last4Digits, senderEmails: allEmails, cardID: card.id)
 
         await loadCards()
     }

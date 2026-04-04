@@ -8,6 +8,8 @@ struct AddCardView: View {
     @State private var cardName = ""
     @State private var last4Digits = ""
     @State private var senderEmail = ""
+    @State private var additionalSenderEmails: [String] = []
+    @State private var newAdditionalEmail = ""
     @State private var billingDate = 1
     @State private var errorMessage: String?
     @State private var isSaving = false
@@ -29,7 +31,7 @@ struct AddCardView: View {
                         }
                 }
 
-                Section("Sender Email") {
+                Section("Primary Sender Email") {
                     TextField("e.g. alerts@icicibank.com", text: $senderEmail)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -45,6 +47,38 @@ struct AddCardView: View {
                             }
                         }
                     }
+                }
+
+                Section {
+                    ForEach(additionalSenderEmails, id: \.self) { email in
+                        Text(email)
+                            .font(.subheadline)
+                    }
+                    .onDelete { additionalSenderEmails.remove(atOffsets: $0) }
+
+                    HStack {
+                        TextField("Add another sender…", text: $newAdditionalEmail)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button {
+                            let cleaned = newAdditionalEmail
+                                .trimmingCharacters(in: .whitespaces).lowercased()
+                            guard !cleaned.isEmpty,
+                                  !additionalSenderEmails.contains(cleaned),
+                                  cleaned != senderEmail.trimmingCharacters(in: .whitespaces).lowercased()
+                            else { return }
+                            additionalSenderEmails.append(cleaned)
+                            newAdditionalEmail = ""
+                        } label: {
+                            Image(systemName: "plus.circle.fill")
+                        }
+                        .disabled(newAdditionalEmail.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: {
+                    Text("Additional Senders (optional)")
+                } footer: {
+                    Text("Add alternate sender addresses from the same bank, e.g. auto-pay notifications.")
                 }
 
                 Section("Billing Cycle") {
@@ -103,6 +137,7 @@ struct AddCardView: View {
                     cardName: cardName,
                     last4Digits: last4Digits,
                     senderEmail: senderEmail,
+                    additionalSenderEmails: additionalSenderEmails,
                     billingDate: billingDate
                 )
                 dismiss()

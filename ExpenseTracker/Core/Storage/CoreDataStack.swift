@@ -100,14 +100,15 @@ final class CoreDataStack {
         creditCardEntity.managedObjectClassName = "CreditCardEntity"
 
         creditCardEntity.properties = [
-            attr("id",             .UUIDAttributeType,      optional: false),
-            attr("cardName",       .stringAttributeType,    optional: false),
-            attr("last4Digits",    .stringAttributeType,    optional: false),
-            attr("senderEmail",    .stringAttributeType,    optional: false),
-            attr("billingDate",    .integer16AttributeType, optional: false),
-            attr("lastSyncedDate", .dateAttributeType),
-            attr("createdAt",      .dateAttributeType,      optional: false),
-            attr("deletedAt",      .dateAttributeType),     // soft-delete timestamp; nil = active
+            attr("id",                     .UUIDAttributeType,      optional: false),
+            attr("cardName",               .stringAttributeType,    optional: false),
+            attr("last4Digits",            .stringAttributeType,    optional: false),
+            attr("senderEmail",            .stringAttributeType,    optional: false),
+            attr("additionalSenderEmails", .stringAttributeType),   // comma-separated; nil = none
+            attr("billingDate",            .integer16AttributeType, optional: false),
+            attr("lastSyncedDate",         .dateAttributeType),
+            attr("createdAt",              .dateAttributeType,      optional: false),
+            attr("deletedAt",              .dateAttributeType),     // soft-delete timestamp; nil = active
         ]
         creditCardEntity.uniquenessConstraints = [["last4Digits", "senderEmail"]]
 
@@ -148,6 +149,7 @@ public class CreditCardEntity: NSManagedObject {
     @NSManaged public var cardName: String?
     @NSManaged public var last4Digits: String?
     @NSManaged public var senderEmail: String?
+    @NSManaged public var additionalSenderEmails: String?  // comma-separated; nil = none
     @NSManaged public var billingDate: Int16
     @NSManaged public var lastSyncedDate: Date?
     @NSManaged public var createdAt: Date?

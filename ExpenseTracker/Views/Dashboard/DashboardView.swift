@@ -53,10 +53,10 @@ struct DashboardView: View {
         }
         .task {
             viewModel.observeSyncNotifications()
-            await viewModel.loadTransactions()
-            await viewModel.loadCards()
+            await viewModel.loadAll()
         }
         .onChange(of: viewModel.selectedPeriod) {
+            // Cards are already loaded; only re-fetch transactions for the new period
             Task { await viewModel.loadTransactions() }
         }
     }
@@ -194,7 +194,8 @@ struct DashboardView: View {
     private func formatDecimal(_ value: Decimal) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
-        return formatter.string(from: value as NSDecimalNumber) ?? "$0.00"
+        formatter.currencyCode = "INR"
+        return formatter.string(from: value as NSDecimalNumber) ?? "₹0.00"
     }
 }
 

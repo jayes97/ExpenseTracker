@@ -4,6 +4,8 @@ struct TransactionDetailView: View {
 
     let transaction: Transaction
     @State private var selectedCategory: TransactionCategory
+    @State private var showDeleteConfirmation = false
+    @Environment(\.dismiss) private var dismiss
     private let repository = TransactionRepository.shared
 
     init(transaction: Transaction) {
@@ -93,6 +95,30 @@ struct TransactionDetailView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(transaction.merchant)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .destructiveAction) {
+                Button(role: .destructive) {
+                    showDeleteConfirmation = true
+                } label: {
+                    Image(systemName: "trash")
+                }
+            }
+        }
+        .confirmationDialog(
+            "Delete Transaction?",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    try? await repository.delete(transactionID: transaction.id)
+                    NotificationCenter.default.post(name: .transactionDeleted, object: nil)
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("This transaction will be permanently removed and won't be imported again on future syncs.")
+        }
     }
 
     private func detailRow(label: String, value: String, icon: String) -> some View {

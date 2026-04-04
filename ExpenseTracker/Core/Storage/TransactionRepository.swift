@@ -138,23 +138,36 @@ final class TransactionRepository {
     ///
     /// Matches on BOTH `senderEmail` AND `last4` to prevent cross-bank false positives
     /// (e.g. ICICI card 5008 must not absorb HDFC card 5008 transactions).
+    /// All provided sender emails (primary + additional) are matched.
     /// Legacy transactions with nil `senderEmail` fall back to last4-only matching.
-    func backfillCardID(last4: String, senderEmail: String, cardID: UUID) async throws {
+    func backfillCardID(last4: String, senderEmails: [String], cardID: UUID) async throws {
+        guard !senderEmails.isEmpty else { return }
         let ctx = stack.newBackgroundContext()
         try await ctx.perform {
             let request = NSFetchRequest<TransactionEntity>(entityName: "TransactionEntity")
-            // Match transactions where:
-            //   - maskedCard ends with last4 (e.g. "xxxx 5008")
-            //   - cardID is not yet set
-            //   - senderEmail matches OR is nil (legacy rows pre-schema-upgrade)
-            request.predicate = NSPredicate(
-                format: "maskedCard ENDSWITH %@ AND cardID == nil AND (senderEmail == %@ OR senderEmail == nil)",
-                last4, senderEmail
-            )
+            // Match transactions where maskedCard ends with last4 and cardID is unset,
+            // and senderEmail is one of the known senders (or nil for legacy rows).
+            let senderPredicates = senderEmails.map {
+                NSPredicate(format: "senderEmail == %@", $0)
+            }
+            let anySender = NSCompoundPredicate(orPredicateWithSubpredicates: senderPredicates)
+            let legacyNil  = NSPredicate(format: "senderEmail == nil")
+            let senderMatch = NSCompoundPredicate(orPredicateWithSubpredicates: [anySender, legacyNil])
+
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "maskedCard ENDSWITH %@", last4),
+                NSPredicate(format: "cardID == nil"),
+                senderMatch
+            ])
             let entities = try ctx.fetch(request)
             for entity in entities { entity.cardID = cardID }
             if !entities.isEmpty { try ctx.save() }
         }
+    }
+
+    /// Convenience overload for a single sender (backwards-compatible).
+    func backfillCardID(last4: String, senderEmail: String, cardID: UUID) async throws {
+        try await backfillCardID(last4: last4, senderEmails: [senderEmail], cardID: cardID)
     }
 
     // MARK: - Update

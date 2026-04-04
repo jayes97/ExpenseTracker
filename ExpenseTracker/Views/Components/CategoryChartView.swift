@@ -36,6 +36,7 @@ struct CategoryChartView: View {
                         .foregroundStyle(by: .value("Category", item.category))
                         .cornerRadius(4)
                     }
+                    .id(chartData.map { "\($0.category):\($0.amount)" }.joined())
                     .frame(width: 140, height: 140)
                     .chartLegend(.hidden)
 
@@ -66,8 +67,9 @@ struct CategoryChartView: View {
     private func formatAmount(_ value: Double) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
+        formatter.currencyCode = "INR"
         formatter.maximumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: value)) ?? "$\(Int(value))"
+        return formatter.string(from: NSNumber(value: value)) ?? "₹\(Int(value))"
     }
 }
 

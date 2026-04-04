@@ -83,16 +83,33 @@ final class GmailAPIClient {
         return try JSONDecoder().decode(GmailMessageList.self, from: data)
     }
 
-    /// Builds a Gmail query for a specific sender within a date range.
+    /// Builds a Gmail query for one or more senders within a date range.
     /// Uses Gmail `after:` / `before:` operators with epoch seconds.
+    /// Multiple senders are combined with OR: `{from:A OR from:B}`.
+    static func buildCardSyncQuery(
+        senderEmails: [String],
+        after startDate: Date,
+        before endDate: Date
+    ) -> String {
+        let afterEpoch  = Int(startDate.timeIntervalSince1970)
+        let beforeEpoch = Int(endDate.timeIntervalSince1970)
+        let fromClause: String
+        if senderEmails.count == 1 {
+            fromClause = "from:\(senderEmails[0])"
+        } else {
+            let joined = senderEmails.map { "from:\($0)" }.joined(separator: " OR ")
+            fromClause = "{\(joined)}"
+        }
+        return "in:anywhere \(fromClause) after:\(afterEpoch) before:\(beforeEpoch)"
+    }
+
+    /// Convenience overload for a single sender (backwards-compatible call sites).
     static func buildCardSyncQuery(
         senderEmail: String,
         after startDate: Date,
         before endDate: Date
     ) -> String {
-        let afterEpoch = Int(startDate.timeIntervalSince1970)
-        let beforeEpoch = Int(endDate.timeIntervalSince1970)
-        return "in:anywhere from:\(senderEmail) after:\(afterEpoch) before:\(beforeEpoch)"
+        buildCardSyncQuery(senderEmails: [senderEmail], after: startDate, before: endDate)
     }
 
     // MARK: - Private

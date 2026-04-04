@@ -17,14 +17,29 @@ final class CreditCardRepository {
         let ctx = stack.newBackgroundContext()
         try await ctx.perform {
             let entity = CreditCardEntity(context: ctx)
-            entity.id             = card.id
-            entity.cardName       = card.cardName
-            entity.last4Digits    = card.last4Digits
-            entity.senderEmail    = card.senderEmail
-            entity.billingDate    = Int16(card.billingDate)
-            entity.lastSyncedDate = card.lastSyncedDate
-            entity.createdAt      = card.createdAt
+            entity.id                     = card.id
+            entity.cardName               = card.cardName
+            entity.last4Digits            = card.last4Digits
+            entity.senderEmail            = card.senderEmail
+            entity.additionalSenderEmails = card.additionalSenderEmails.isEmpty
+                ? nil
+                : card.additionalSenderEmails.joined(separator: ",")
+            entity.billingDate            = Int16(card.billingDate)
+            entity.lastSyncedDate         = card.lastSyncedDate
+            entity.createdAt              = card.createdAt
             try ctx.save()
+        }
+    }
+
+    func updateAdditionalSenders(cardID: UUID, emails: [String]) async throws {
+        let ctx = stack.newBackgroundContext()
+        try await ctx.perform {
+            let request = NSFetchRequest<CreditCardEntity>(entityName: "CreditCardEntity")
+            request.predicate = NSPredicate(format: "id == %@", cardID as CVarArg)
+            if let entity = try ctx.fetch(request).first {
+                entity.additionalSenderEmails = emails.isEmpty ? nil : emails.joined(separator: ",")
+                try ctx.save()
+            }
         }
     }
 
@@ -148,14 +163,18 @@ private extension CreditCard {
             let createdAt   = entity.createdAt
         else { return nil }
 
+        let additional = entity.additionalSenderEmails
+            .flatMap { $0.split(separator: ",").map { String($0) } } ?? []
+
         self.init(
-            id            : id,
-            cardName      : cardName,
-            last4Digits   : last4Digits,
-            senderEmail   : senderEmail,
-            billingDate   : Int(entity.billingDate),
-            lastSyncedDate: entity.lastSyncedDate,
-            createdAt     : createdAt
+            id                    : id,
+            cardName              : cardName,
+            last4Digits           : last4Digits,
+            senderEmail           : senderEmail,
+            additionalSenderEmails: additional,
+            billingDate           : Int(entity.billingDate),
+            lastSyncedDate        : entity.lastSyncedDate,
+            createdAt             : createdAt
         )
     }
 }

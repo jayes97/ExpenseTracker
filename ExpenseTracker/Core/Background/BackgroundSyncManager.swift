@@ -138,8 +138,16 @@ actor SyncEngine {
             }
         }
 
+        // Collect all unique sender addresses for this group (primary + additional),
+        // preserving order so the primary sender is always first.
+        var seenSenders = Set<String>()
+        var allSenders: [String] = []
+        for email in ([senderEmail] + cards.flatMap { $0.additionalSenderEmails }) {
+            if seenSenders.insert(email).inserted { allSenders.append(email) }
+        }
+
         let query = GmailAPIClient.buildCardSyncQuery(
-            senderEmail: senderEmail,
+            senderEmails: allSenders,
             after: earliestStart,
             before: now
         )
@@ -179,7 +187,7 @@ actor SyncEngine {
                         type: tx.type,
                         category: tx.category,
                         maskedCard: tx.maskedCard,
-                        bank: tx.bank,
+                        bank: matchedCard.cardName,
                         notes: tx.notes,
                         cardID: matchedCard.id,
                         createdAt: tx.createdAt
@@ -241,5 +249,6 @@ actor SyncEngine {
 // MARK: - Notification Name
 
 extension Notification.Name {
-    static let transactionsSynced = Notification.Name("com.expensetracker.transactionsSynced")
+    static let transactionsSynced  = Notification.Name("com.expensetracker.transactionsSynced")
+    static let transactionDeleted  = Notification.Name("com.expensetracker.transactionDeleted")
 }

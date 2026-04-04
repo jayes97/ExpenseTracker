@@ -61,7 +61,13 @@ final class TransactionListViewModel: ObservableObject {
     func loadAll() async {
         isLoading = true
         do {
-            allTransactions = try await repository.fetchAll()
+            let raw = try await repository.fetchAll()
+            let cards = try await CreditCardRepository.shared.fetchAll()
+            let cardNames = Dictionary(cards.map { ($0.id, $0.cardName) }, uniquingKeysWith: { $1 })
+            allTransactions = raw.map { tx in
+                guard let cardID = tx.cardID, let name = cardNames[cardID] else { return tx }
+                return Transaction(id: tx.id, gmailMessageID: tx.gmailMessageID, amount: tx.amount, currency: tx.currency, merchant: tx.merchant, date: tx.date, type: tx.type, category: tx.category, maskedCard: tx.maskedCard, bank: name, notes: tx.notes, cardID: tx.cardID, senderEmail: tx.senderEmail, createdAt: tx.createdAt)
+            }
             transactions = allTransactions
         } catch {
             errorMessage = error.localizedDescription
@@ -74,6 +80,7 @@ final class TransactionListViewModel: ObservableObject {
             try await repository.delete(transactionID: transaction.id)
             allTransactions.removeAll { $0.id == transaction.id }
             transactions = allTransactions
+            NotificationCenter.default.post(name: .transactionDeleted, object: nil)
         } catch {
             errorMessage = error.localizedDescription
         }
